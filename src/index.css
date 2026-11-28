@@ -754,3 +754,58 @@ body {
 .login-btn:hover {
   color: #4c4c4c;
 }
+/* Дополнение Tauri: прежние цвета и оформление кнопок */
+.tab-item:disabled { opacity: .45; cursor: default; }
+.tab-item:disabled:hover { color: #717d82; }
+
+.ai-search { flex-direction: column; gap: 5px; }
+
+.ai-search-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+}
+
+.ai-search button {
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.ai-search button:disabled { opacity: .4; cursor: default; }
+.ai-preview { width: 72px; height: 72px; object-fit: cover; }
+
+.ai-search-settings {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.ai-search-settings label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--hf-muted);
+  margin: 0;
+}
+
+.ai-search-settings input,
+.ai-search-settings select {
+  margin: 0;
+  vertical-align: middle;
+}
+
+.ai-message {
+  font-size: 13px;
+  color: var(--hf-muted);
+  margin: 0;
+  padding: 4px 14px;
+}
+
+.ai-search input[type=number] { width: 65px; }

@@ -1,4 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { IS_TAURI } from '../../native/config';
+import { listNative } from '../../native/api';
 import { api, isMockMode } from '../../api';
 import { PRODUCTION_TYPES_MOCK, type IProductionType } from '../../modules/production_types_mock';
 
@@ -47,7 +49,7 @@ export const fetchProductionTypes = createAsyncThunk(
       query.max_rate = params?.max_rate ?? productionTypes.maxRate;
     }
 
-    if (isMockMode) {
+    if (isMockMode && !IS_TAURI) {
       const publishedMock = PRODUCTION_TYPES_MOCK.filter((item) => item.status === 'published');
       const bounds = calcRateBounds(publishedMock);
       const effectiveMin = useFilter ? (params?.min_rate ?? productionTypes.minRate) : bounds.minBound;
@@ -61,7 +63,7 @@ export const fetchProductionTypes = createAsyncThunk(
     }
 
     try {
-      const response = await api.api.productionTypesControllerGetList(query);
+      const response = IS_TAURI ? { data: await listNative(query) } : await api.api.productionTypesControllerGetList(query);
       return {
         data: response.data as IProductionType[],
         isFiltered: useFilter,
@@ -107,6 +109,7 @@ const productionTypesSlice = createSlice({
     hasAppliedFilter: false,
     items: [] as IProductionType[],
     loading: false,
+    error: null as string | null,
   },
   reducers: {
     setFilters: (state, action) => {
@@ -126,6 +129,7 @@ const productionTypesSlice = createSlice({
     builder
       .addCase(fetchProductionTypes.pending, (state) => {
         state.loading = true;
+        state.error = null;
       })
       .addCase(fetchProductionTypes.fulfilled, (state, action) => {
         state.loading = false;
@@ -162,6 +166,7 @@ const productionTypesSlice = createSlice({
       })
       .addCase(fetchProductionTypes.rejected, (state, action: any) => {
         state.loading = false;
+        if (IS_TAURI) { state.items = []; state.error = 'Нет связи с сервером. Проверьте ZeroTier и API.'; return; }
         const publishedMock = PRODUCTION_TYPES_MOCK.filter((item) => item.status === 'published');
         const { minBound, maxBound } = calcRateBounds(publishedMock);
         state.minBound = minBound;

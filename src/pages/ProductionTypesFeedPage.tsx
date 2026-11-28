@@ -1,3 +1,4 @@
+import { IS_TAURI } from '../native/config';
 import { type FC, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -10,16 +11,17 @@ export const ProductionTypesFeedPage: FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
 
-  const { items, loading } = useSelector((state: RootState) => state.productionTypes);
+  const { items, loading, error } = useSelector((state: RootState) => state.productionTypes);
   const isAuth = useSelector((state: RootState) => state.user.isAuth);
 
   const [currentItem, setCurrentItem] = useState<any>(null);
 
   useEffect(() => {
-    if (items.length === 0) dispatch(fetchProductionTypes(undefined));
-  }, [dispatch, items.length]);
+    if (IS_TAURI || items.length === 0) dispatch(fetchProductionTypes(undefined));
+  }, [dispatch]);
 
   useEffect(() => {
+    if (items.length === 0) { setCurrentItem(null); return; }
     if (items.length > 0) {
       if (!id) {
         setCurrentItem(items[0]);
@@ -48,25 +50,35 @@ export const ProductionTypesFeedPage: FC = () => {
     }
   };
 
+  const videoSrc = IS_TAURI
+    ? (currentItem?.video_url_native || (currentItem?.video_url ? undefined : DEFAULT_VIDEO_URL))
+    : (currentItem?.video_url ? getAssetUrl(currentItem.video_url) : DEFAULT_VIDEO_URL);
+  const [failedVideo, setFailedVideo] = useState<string | null>(null);
+  const videoKey = `${currentItem?.production_id}:${videoSrc}`;
+  if (error) return <div className="content-area">{error}</div>;
   if (loading || !currentItem) {
     return <div className="feed-screen" style={{ background: '#000' }}></div>;
   }
 
-  const videoSrc = currentItem.video_url ? getAssetUrl(currentItem.video_url) : DEFAULT_VIDEO_URL;
+
 
   return (
     <div className="content-area feed-screen">
       <video
+        key={videoKey}
         className="feed-video"
         src={videoSrc}
+        preload="auto"
         autoPlay
         loop
         muted
         playsInline
         onError={(e) => {
-          e.currentTarget.src = DEFAULT_VIDEO_URL;
+          if (IS_TAURI) setFailedVideo(videoKey);
+          else if (!e.currentTarget.src.endsWith(DEFAULT_VIDEO_URL)) e.currentTarget.src = DEFAULT_VIDEO_URL;
         }}
       />
+      {IS_TAURI && (failedVideo === videoKey || !videoSrc) && <p role="alert" style={{ position: 'absolute', color: 'white', zIndex: 1 }}>Не удалось загрузить видео</p>}
       <div className="feed-overlay">
         <div className="feed-top">
           <h2 className="feed-title">{currentItem.craft_title}</h2>

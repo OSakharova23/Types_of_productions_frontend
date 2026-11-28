@@ -1,3 +1,4 @@
+import { IS_TAURI } from '../native/config';
 import { type FC } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -8,9 +9,10 @@ import { DEFAULT_IMAGE_URL, getAssetUrl } from '../utils/assets';
 
 interface ICardProps {
   item: IProductionType;
+  similarity?: number;
 }
 
-export const ProductionTypesCard: FC<ICardProps> = ({ item }) => {
+export const ProductionTypesCard: FC<ICardProps> = ({ item, similarity }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
   const isAuth = useSelector((state: RootState) => state.user.isAuth);
@@ -28,7 +30,9 @@ export const ProductionTypesCard: FC<ICardProps> = ({ item }) => {
     dispatch(deleteProductionThunk(item.production_id));
   };
 
-  const imageSrc = item.image_url ? getAssetUrl(item.image_url) : DEFAULT_IMAGE_URL;
+  const imageSrc = IS_TAURI
+    ? item.image_url_native || DEFAULT_IMAGE_URL
+    : item.image_url ? getAssetUrl(item.image_url) : DEFAULT_IMAGE_URL;
 
   return (
     <div className="card-wrapper">
@@ -44,6 +48,7 @@ export const ProductionTypesCard: FC<ICardProps> = ({ item }) => {
         <div className="card-info">
           <p className="card-title">{item.craft_title}</p>
           <p className="card-text-norma">Норма: {item.production_output_rate} шт</p>
+          {similarity !== undefined && <p className="card-text-norma">Сходство: {(similarity * 100).toFixed(1)}%</p>}
           <div className="card-like-row">
             <span
               className="likes-icon"

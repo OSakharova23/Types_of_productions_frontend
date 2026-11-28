@@ -1,9 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
+import embeddingReducer from '../native/embeddingSlice';
 import userReducer from './slices/userSlice';
 import productionTypesReducer from './slices/productionTypesSlice';
 
 export const store = configureStore({
   reducer: {
+    productionTypesEmbeddings: embeddingReducer,
     user: userReducer,
     productionTypes: productionTypesReducer,
   }

@@ -8,8 +8,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export default defineConfig(({ command }) => {
-  const base = command === 'build' ? '/Types_of_productions_frontend/' : '/';
+export default defineConfig(({ command, mode }) => {
+  const native = mode === 'tauri';
+  const base = !native && command === 'build' ? '/Types_of_productions_frontend/' : '/';
 
   const keyPath = path.resolve(__dirname, 'cert.key');
   const certPath = path.resolve(__dirname, 'cert.crt');
@@ -20,9 +21,10 @@ export default defineConfig(({ command }) => {
     plugins: [
       react(),
       VitePWA({
+        disable: native,
         registerType: 'autoUpdate',
         devOptions: {
-          enabled: true,
+          enabled: !native,
         },
         manifest: {
           name: 'Production Types PWA',
@@ -48,10 +50,12 @@ export default defineConfig(({ command }) => {
         },
       }),
     ],
+    worker: { format: 'es' },
     server: {
       host: true,
       port: 5173,
-      ...(hasCerts
+      strictPort: native,
+      ...(hasCerts && !native
         ? {
             https: {
               key: fs.readFileSync(keyPath),
@@ -61,11 +65,11 @@ export default defineConfig(({ command }) => {
         : {}),
       proxy: {
         '/api': {
-          target: 'http://localhost:3000',
+          target: native ? 'http://10.125.79.137:3000' : 'http://localhost:3000',
           changeOrigin: true,
         },
         '/production-assets': {
-          target: 'http://localhost:9000',
+          target: native ? 'http://10.125.79.137:9000' : 'http://localhost:9000',
           changeOrigin: true,
         },
       },

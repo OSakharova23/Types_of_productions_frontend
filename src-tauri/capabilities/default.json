@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Guest HTTP access",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "http://10.125.79.137:3000/api/production_types"
+        },
+        {
+          "url": "http://10.125.79.137:3000/api/production_types/**"
+        }
+      ]
+    }
+  ]
+}

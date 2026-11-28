@@ -1,3 +1,4 @@
+import { IS_TAURI } from '../native/config';
 import { type FC } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -34,13 +35,14 @@ export const ProductionTypesTabBar: FC = () => {
       <button 
         type="button" 
         className="tab-item" 
+        disabled={IS_TAURI}
         onClick={handleAddClick}
         style={{ cursor: isAuth === 1 ? 'pointer' : 'default' }}
       >
         Добавление
       </button>
       <button type="button" className="tab-item" onClick={() => navigate('/production_types')}>Плитка</button>
-      <button type="button" className="tab-item" onClick={handleAuthClick}>
+      <button type="button" className="tab-item" disabled={IS_TAURI} onClick={handleAuthClick}>
         {isAuth === 1 ? 'ВЫХОД' : 'ВХОД'}
       </button>
     </nav>

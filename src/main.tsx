@@ -1,3 +1,4 @@
+import { IS_TAURI } from './native/config';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
@@ -14,6 +15,6 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-if ('serviceWorker' in navigator) {
+if (!IS_TAURI && 'serviceWorker' in navigator) {
   registerSW({ immediate: true });
 }

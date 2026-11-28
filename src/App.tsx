@@ -1,3 +1,4 @@
+import { IS_TAURI } from './native/config';
 import { type FC } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AppLayout } from './AppLayout';
@@ -17,8 +18,8 @@ export const App: FC = () => {
           <Route path="/production_types" element={<ProductionTypesCatalogPage />} />
           <Route path="/production_types/feed" element={<ProductionTypesFeedPage />} />
           <Route path="/production_types/feed/:id" element={<ProductionTypesFeedPage />} />
-          <Route path="/production_types/add" element={<ProductionTypesAddPage />} />
-          <Route path="/users/login" element={<LoginPage />} />
+          {!IS_TAURI && <Route path="/production_types/add" element={<ProductionTypesAddPage />} />}
+          {!IS_TAURI && <Route path="/users/login" element={<LoginPage />} />}
           <Route path="*" element={<ProductionTypesCatalogPage />} />
         </Route>
       </Routes>

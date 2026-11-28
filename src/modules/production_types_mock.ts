@@ -2,10 +2,13 @@ export interface IProductionType {
   production_id: number;
   craft_title: string;
   description: string | null;
+  description_en?: string | null;
   production_output_rate: number | null;
   defect_waste_quantity: number | null;
   image_url: string | null;
   video_url: string | null;
+  image_url_native?: string | null;
+  video_url_native?: string | null;
   likes_count: number;
   is_creator: number;
   is_liked: number;

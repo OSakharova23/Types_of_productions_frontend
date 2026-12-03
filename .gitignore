@@ -66,5 +66,16 @@ cert.key
 *.key
 *.crt
 
+# Tauri
+/src-tauri/target/
+/src-tauri/gen/
+
+# AI
+/public/models/
+/public/wasm/
+
+# Archives
+*.zip
+
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json

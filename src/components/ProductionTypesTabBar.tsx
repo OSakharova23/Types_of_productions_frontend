@@ -15,7 +15,10 @@ export const ProductionTypesTabBar: FC = () => {
     if (isAuth === 1) {
       try {
         await logoutManual();
-      } catch (e) {}
+      } catch {
+        alert('Не удалось выйти из аккаунта. Проверьте соединение.');
+        return;
+      }
       dispatch(setAuth(0));
       dispatch(resetFilters());
       navigate('/users/login');

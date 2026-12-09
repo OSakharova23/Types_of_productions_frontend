@@ -1,62 +1,69 @@
-import { type FC, useEffect, useState } from 'react';
+import { type FC, useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState, AppDispatch } from '../store';
-import { fetchProductionTypes, toggleLikeThunk } from '../store/slices/productionTypesSlice';
+import { toggleLikeThunk } from '../store/slices/productionTypesSlice';
+import { getCurrentFeed, getFeedDetails, getNextFeed, type FeedItem } from '../api/feed';
 import { DEFAULT_VIDEO_URL, getAssetUrl } from '../utils/assets';
 
 export const ProductionTypesFeedPage: FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
-
-  const { items, loading } = useSelector((state: RootState) => state.productionTypes);
   const isAuth = useSelector((state: RootState) => state.user.isAuth);
-
-  const [currentItem, setCurrentItem] = useState<any>(null);
+  const [currentItem, setCurrentItem] = useState<FeedItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const busy = useRef(false);
+  const version = useRef(0);
 
   useEffect(() => {
-    if (items.length === 0) dispatch(fetchProductionTypes(undefined));
-  }, [dispatch, items.length]);
+    const requestVersion = ++version.current;
+    busy.current = true; setLoading(true); setError(null); setCurrentItem(null);
+    const request = id ? getFeedDetails(Number(id), isAuth) : getCurrentFeed(isAuth);
+    request.then(item => { if (version.current === requestVersion) setCurrentItem(item); })
+      .catch(() => { if (version.current === requestVersion) setError('Не удалось загрузить ленту. Проверьте бэкенд и Redis.'); })
+      .finally(() => { if (version.current === requestVersion) { busy.current = false; setLoading(false); } });
+    return () => { version.current++; busy.current = false; };
+  }, [id, isAuth]);
 
-  useEffect(() => {
-    if (items.length > 0) {
-      if (!id) {
-        setCurrentItem(items[0]);
-      } else {
-        const found = items.find((i: any) => String(i.production_id) === id);
-        setCurrentItem(found || items[0]);
-      }
-    }
-  }, [id, items]);
-
-  const handleNext = () => {
-    if (!currentItem) return;
-    const currentIndex = items.findIndex((i: any) => i.production_id === currentItem.production_id);
-    const nextItem = items[currentIndex + 1];
-    navigate(`/production_types/feed/${nextItem ? nextItem.production_id : items[0].production_id}`);
+  const handleNext = async () => {
+    if (!currentItem || busy.current) return;
+    if (id) { navigate('/production_types/feed'); return; }
+    busy.current = true; setLoading(true); setError(null);
+    const requestVersion = version.current;
+    try {
+      const next = await getNextFeed(currentItem, isAuth);
+      if (version.current === requestVersion) setCurrentItem(next);
+    } catch { if (version.current === requestVersion) setError('Не удалось получить следующую карточку. Повторите попытку.'); }
+    finally { if (version.current === requestVersion) { busy.current = false; setLoading(false); } }
   };
 
-  const handleLike = () => {
-    if (isAuth === 1 && currentItem) {
-      dispatch(
-        toggleLikeThunk({
-          id: currentItem.production_id,
-          action: currentItem.is_liked === 1 ? 0 : 1,
-        })
-      );
-    }
+  const handleLike = async () => {
+    if (isAuth !== 1 || !currentItem || busy.current) return;
+    const cardId = currentItem.production_id;
+    const action = currentItem.is_liked === 1 ? 0 : 1;
+    busy.current = true;
+    const requestVersion = version.current;
+    try {
+      await dispatch(toggleLikeThunk({ id: cardId, action })).unwrap();
+      if (version.current === requestVersion) setCurrentItem(item => item?.production_id === cardId
+        ? { ...item, is_liked: action, likes_count: item.likes_count + (action === 1 ? 1 : -1) } : item);
+    } catch { if (version.current === requestVersion) setError('Не удалось изменить лайк.'); }
+    finally { if (version.current === requestVersion) busy.current = false; }
   };
 
-  if (loading || !currentItem) {
-    return <div className="feed-screen" style={{ background: '#000' }}></div>;
-  }
+  if (!currentItem) return <div className="content-area feed-screen" style={{ color: 'white', padding: 20 }}>
+    {loading ? 'Загрузка ленты…' : error ?? 'Нет карточек'}
+    {!loading && <button onClick={() => window.location.reload()}>ПОВТОРИТЬ</button>}
+  </div>;
 
   const videoSrc = currentItem.video_url ? getAssetUrl(currentItem.video_url) : DEFAULT_VIDEO_URL;
 
   return (
     <div className="content-area feed-screen">
       <video
+        key={currentItem.production_id}
         className="feed-video"
         src={videoSrc}
         autoPlay
@@ -64,12 +71,13 @@ export const ProductionTypesFeedPage: FC = () => {
         muted
         playsInline
         onError={(e) => {
-          e.currentTarget.src = DEFAULT_VIDEO_URL;
+          if (!e.currentTarget.src.endsWith(DEFAULT_VIDEO_URL)) e.currentTarget.src = DEFAULT_VIDEO_URL;
         }}
       />
       <div className="feed-overlay">
         <div className="feed-top">
           <h2 className="feed-title">{currentItem.craft_title}</h2>
+          {error && <div className="feed-position" role="alert">{error}</div>}
         </div>
         <div className="feed-right">
           <div
@@ -87,7 +95,7 @@ export const ProductionTypesFeedPage: FC = () => {
             </span>
             <span className="feed-like-count">{currentItem.likes_count}</span>
           </div>
-          <button type="button" onClick={handleNext} className="feed-btn">
+          <button type="button" onClick={handleNext} disabled={loading} className="feed-btn">
             ▼
           </button>
         </div>

@@ -3,7 +3,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import type { RootState, AppDispatch } from '../store';
 import { api, isMockMode } from '../api';
-import { fetchProductionTypes, resetFilters } from '../store/slices/productionTypesSlice';
+import { resetFilters } from '../store/slices/productionTypesSlice';
 import { DEFAULT_IMAGE_URL, DEFAULT_VIDEO_URL, getAssetUrl } from '../utils/assets';
 
 export const ProductionTypesAddPage: FC = () => {
@@ -127,7 +127,6 @@ export const ProductionTypesAddPage: FC = () => {
 
     if (isMockMode) {
       dispatch(resetFilters());
-      dispatch(fetchProductionTypes(undefined));
       navigate('/production_types');
       return;
     }
@@ -145,7 +144,6 @@ export const ProductionTypesAddPage: FC = () => {
 
         await api.api.productionTypesControllerPublishService(draftId, payload);
         dispatch(resetFilters());
-        dispatch(fetchProductionTypes(undefined));
         navigate('/production_types');
       } catch (error) {
         console.error(error);

@@ -1,200 +1,114 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 import { api, isMockMode } from '../../api';
 import { PRODUCTION_TYPES_MOCK, type IProductionType } from '../../modules/production_types_mock';
 
-const calcRateBounds = (list: IProductionType[]) => {
-  const rates = list
-    .map((item) => item.production_output_rate)
-    .filter((rate): rate is number => typeof rate === 'number' && !Number.isNaN(rate));
+export const PAGE_SIZE = 10;
+const mock = PRODUCTION_TYPES_MOCK.filter(item => item.status === 'published');
+const mockRates = mock.map(item => item.production_output_rate ?? 0);
+const mockMin = Math.min(...mockRates);
+const mockMax = Math.max(...mockRates);
 
-  if (rates.length === 0) {
-    return { minBound: 0, maxBound: 0 };
-  }
-
-  return {
-    minBound: Math.min(...rates),
-    maxBound: Math.max(...rates),
-  };
-};
-
-interface IFilterParams {
-  min_rate?: number;
-  max_rate?: number;
+interface CatalogResponse {
+  data: IProductionType[];
+  total: number;
+  min_bound: number;
+  max_bound: number;
+  query_ms: number;
+  count_ms: number;
+  page_ms: number;
 }
 
-const getFilteredMockList = (minRate: number, maxRate: number, useFilter: boolean) => {
-  const publishedMock = PRODUCTION_TYPES_MOCK.filter((item) => item.status === 'published').map(
-    (item) => ({ ...item })
-  );
-  if (!useFilter) return publishedMock;
-
-  return publishedMock.filter((item) => {
-    const rate = item.production_output_rate ?? 0;
-    return rate >= minRate && rate <= maxRate;
-  });
-};
-
-export const fetchProductionTypes = createAsyncThunk(
-  'productionTypes/fetchList',
-  async (params: IFilterParams | undefined, { getState, rejectWithValue }) => {
-    const { productionTypes }: any = getState();
-    const hasExplicitParams = params?.min_rate !== undefined || params?.max_rate !== undefined;
-    const useFilter = hasExplicitParams || productionTypes.hasAppliedFilter;
-
-    const query: IFilterParams = {};
-    if (useFilter) {
-      query.min_rate = params?.min_rate ?? productionTypes.minRate;
-      query.max_rate = params?.max_rate ?? productionTypes.maxRate;
-    }
-
+export const fetchProductionTypes = createAsyncThunk<CatalogResponse, void, { state: { productionTypes: CatalogState } }>(
+  'productionTypes/fetchList', async (_, { getState, signal }) => {
+    const { currentPage, appliedMin, appliedMax } = getState().productionTypes;
     if (isMockMode) {
-      const publishedMock = PRODUCTION_TYPES_MOCK.filter((item) => item.status === 'published');
-      const bounds = calcRateBounds(publishedMock);
-      const effectiveMin = useFilter ? (params?.min_rate ?? productionTypes.minRate) : bounds.minBound;
-      const effectiveMax = useFilter ? (params?.max_rate ?? productionTypes.maxRate) : bounds.maxBound;
-
-      return {
-        data: getFilteredMockList(effectiveMin, effectiveMax, useFilter),
-        isFiltered: useFilter,
-        fromMock: true,
-      };
+      const filtered = mock.filter(item => appliedMin === null || appliedMax === null ||
+        ((item.production_output_rate ?? 0) >= appliedMin && (item.production_output_rate ?? 0) <= appliedMax));
+      return { data: filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+        total: filtered.length, min_bound: mockMin, max_bound: mockMax,
+        query_ms: 0, count_ms: 0, page_ms: 0 };
     }
-
-    try {
-      const response = await api.api.productionTypesControllerGetList(query);
-      return {
-        data: response.data as IProductionType[],
-        isFiltered: useFilter,
-        fromMock: false,
-      };
-    } catch {
-      return rejectWithValue({ isFiltered: useFilter });
-    }
+    const response = await api.api.productionTypesControllerGetList({
+      min_rate: appliedMin ?? undefined, max_rate: appliedMax ?? undefined,
+      page: currentPage, limit: PAGE_SIZE,
+    }, { signal });
+    return response.data;
   }
 );
 
 export const toggleLikeThunk = createAsyncThunk(
-  'productionTypes/toggleLike',
-  async ({ id, action }: { id: number; action: number }) => {
-    if (!isMockMode) {
-      await api.api.productionTypesControllerHandleLike(id, { action });
-    }
+  'productionTypes/toggleLike', async ({ id, action }: { id: number; action: number }) => {
+    if (!isMockMode) await api.api.productionTypesControllerHandleLike(id, { action });
     return { id, action };
   }
 );
-
-export const deleteProductionThunk = createAsyncThunk(
-  'productionTypes/delete',
-  async (id: number) => {
-    if (!isMockMode) {
-      await api.api.productionTypesControllerDeleteService(id);
-    }
-    return id;
-  }
-);
-
-const initialMockBounds = calcRateBounds(
-  PRODUCTION_TYPES_MOCK.filter((item) => item.status === 'published')
-);
-
-const productionTypesSlice = createSlice({
-  name: 'productionTypes',
-  initialState: {
-    minBound: initialMockBounds.minBound,
-    maxBound: initialMockBounds.maxBound,
-    minRate: initialMockBounds.minBound,
-    maxRate: initialMockBounds.maxBound,
-    hasAppliedFilter: false,
-    items: [] as IProductionType[],
-    loading: false,
-  },
-  reducers: {
-    setFilters: (state, action) => {
-      state.minRate = action.payload.minRate;
-      state.maxRate = action.payload.maxRate;
-    },
-    applyFilterFlag: (state) => {
-      state.hasAppliedFilter = true;
-    },
-    resetFilters: (state) => {
-      state.hasAppliedFilter = false;
-      state.minRate = state.minBound;
-      state.maxRate = state.maxBound;
-    },
-  },
-  extraReducers: (builder) => {
-    builder
-      .addCase(fetchProductionTypes.pending, (state) => {
-        state.loading = true;
-      })
-      .addCase(fetchProductionTypes.fulfilled, (state, action) => {
-        state.loading = false;
-        const list = action.payload.data || [];
-        state.items = list;
-
-        if (action.payload.fromMock) {
-          const publishedMock = PRODUCTION_TYPES_MOCK.filter((item) => item.status === 'published');
-          const { minBound, maxBound } = calcRateBounds(publishedMock);
-          state.minBound = minBound;
-          state.maxBound = maxBound;
-          if (!action.payload.isFiltered) {
-            state.minRate = minBound;
-            state.maxRate = maxBound;
-          }
-          return;
-        }
-
-        if (!action.payload.isFiltered) {
-          const { minBound, maxBound } = calcRateBounds(list);
-          state.minBound = minBound;
-          state.maxBound = maxBound;
-          state.minRate = minBound;
-          state.maxRate = maxBound;
-        } else {
-          const { minBound, maxBound } = calcRateBounds(list);
-          if (list.length > 0) {
-            state.minBound = Math.min(state.minBound, minBound);
-            state.maxBound = Math.max(state.maxBound, maxBound);
-          }
-          state.minRate = Math.max(state.minBound, Math.min(state.minRate, state.maxBound));
-          state.maxRate = Math.max(state.minBound, Math.min(state.maxRate, state.maxBound));
-        }
-      })
-      .addCase(fetchProductionTypes.rejected, (state, action: any) => {
-        state.loading = false;
-        const publishedMock = PRODUCTION_TYPES_MOCK.filter((item) => item.status === 'published');
-        const { minBound, maxBound } = calcRateBounds(publishedMock);
-        state.minBound = minBound;
-        state.maxBound = maxBound;
-
-        if (!action.payload?.isFiltered) {
-          state.minRate = minBound;
-          state.maxRate = maxBound;
-        }
-
-        state.items = publishedMock.filter(
-          (item) =>
-            (item.production_output_rate ?? 0) >= state.minRate &&
-            (item.production_output_rate ?? 0) <= state.maxRate
-        );
-      })
-      .addCase(toggleLikeThunk.fulfilled, (state, action) => {
-        const item = state.items.find((i) => i.production_id === action.payload.id);
-        if (item) {
-          item.is_liked = action.payload.action;
-          item.likes_count += action.payload.action === 1 ? 1 : -1;
-        }
-      })
-      .addCase(deleteProductionThunk.fulfilled, (state, action) => {
-        state.items = state.items.filter((i) => i.production_id !== action.payload);
-        const { minBound, maxBound } = calcRateBounds(state.items);
-        state.minBound = minBound;
-        state.maxBound = maxBound;
-        state.minRate = Math.max(minBound, Math.min(state.minRate, maxBound));
-        state.maxRate = Math.max(minBound, Math.min(state.maxRate, maxBound));
-      });
-  },
+export const deleteProductionThunk = createAsyncThunk('productionTypes/delete', async (id: number) => {
+  if (!isMockMode) await api.api.productionTypesControllerDeleteService(id);
+  return id;
 });
 
-export const { setFilters, applyFilterFlag, resetFilters } = productionTypesSlice.actions;
+interface CatalogState {
+  minBound: number; maxBound: number; minRate: number; maxRate: number;
+  appliedMin: number | null; appliedMax: number | null;
+  items: IProductionType[]; loading: boolean; error: string | null;
+  currentPage: number; totalPages: number; total: number;
+  queryMs: number; countMs: number; pageMs: number;
+  requestId: string | null; revision: number;
+}
+const initialState: CatalogState = {
+  minBound: mockMin, maxBound: mockMax, minRate: mockMin, maxRate: mockMax,
+  appliedMin: null, appliedMax: null, items: [], loading: false, error: null,
+  currentPage: 1, totalPages: 0, total: 0, queryMs: 0, countMs: 0, pageMs: 0,
+  requestId: null, revision: 0,
+};
+const productionTypesSlice = createSlice({
+  name: 'productionTypes', initialState,
+  reducers: {
+    setFilters(state, action: PayloadAction<{ minRate: number; maxRate: number }>) {
+      state.minRate = action.payload.minRate; state.maxRate = action.payload.maxRate;
+    },
+    applyFilterFlag(state) {
+      state.appliedMin = state.minRate; state.appliedMax = state.maxRate;
+      state.currentPage = 1; state.revision++;
+    },
+    resetFilters(state) {
+      state.appliedMin = null; state.appliedMax = null;
+      state.minRate = state.minBound; state.maxRate = state.maxBound;
+      state.currentPage = 1; state.revision++;
+    },
+    setCurrentPage(state, action: PayloadAction<number>) {
+      state.currentPage = Math.max(1, Math.min(action.payload, state.totalPages || 1));
+    },
+  },
+  extraReducers: builder => {
+    builder.addCase(fetchProductionTypes.pending, (state, action) => {
+      state.loading = true; state.error = null; state.requestId = action.meta.requestId;
+    }).addCase(fetchProductionTypes.fulfilled, (state, action) => {
+      if (state.requestId !== action.meta.requestId) return;
+      const payload = action.payload;
+      state.loading = false; state.items = payload.data; state.total = payload.total;
+      state.totalPages = Math.ceil(payload.total / PAGE_SIZE);
+      if (state.currentPage > Math.max(1, state.totalPages)) state.currentPage = Math.max(1, state.totalPages);
+      state.minBound = payload.min_bound; state.maxBound = payload.max_bound;
+      if (state.appliedMin === null) {
+        state.minRate = state.minBound; state.maxRate = state.maxBound;
+      }
+      state.queryMs = payload.query_ms; state.countMs = payload.count_ms; state.pageMs = payload.page_ms;
+    }).addCase(fetchProductionTypes.rejected, (state, action) => {
+      if (state.requestId !== action.meta.requestId) return;
+      state.loading = false;
+      if (!action.meta.aborted) { state.error = 'Не удалось загрузить каталог. Проверьте бэкенд.'; state.items = []; }
+    }).addCase(toggleLikeThunk.fulfilled, (state, action) => {
+      const item = state.items.find(i => i.production_id === action.payload.id);
+      if (item && item.is_liked !== action.payload.action) {
+        item.is_liked = action.payload.action;
+        item.likes_count += action.payload.action === 1 ? 1 : -1;
+      }
+    }).addCase(deleteProductionThunk.fulfilled, (state, action) => {
+      state.items = state.items.filter(i => i.production_id !== action.payload);
+      state.revision++;
+    });
+  },
+});
+export const { setFilters, applyFilterFlag, resetFilters, setCurrentPage } = productionTypesSlice.actions;
 export default productionTypesSlice.reducer;

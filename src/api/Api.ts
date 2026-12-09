@@ -10,6 +10,64 @@
  * ---------------------------------------------------------------
  */
 
+export interface ProductionCardDto {
+  production_id: number;
+  craft_title: string;
+  description: string | null;
+  description_en: string | null;
+  production_output_rate: number | null;
+  defect_waste_quantity: number | null;
+  image_url: string | null;
+  video_url: string | null;
+  image_url_native: string | null;
+  video_url_native: string | null;
+  likes_count: number;
+  is_creator: number;
+  is_liked: number;
+  status: string;
+  /** @format date-time */
+  created_at: string;
+  /** @format date-time */
+  formed_at: string | null;
+}
+
+export interface PaginatedProductionDto {
+  total: number;
+  page: number;
+  limit: number;
+  min_bound: number;
+  max_bound: number;
+  count_ms: number;
+  page_ms: number;
+  query_ms: number;
+  data: ProductionCardDto[];
+}
+
+export interface FeedProductionDto {
+  production_id: number;
+  craft_title: string;
+  description: string | null;
+  description_en: string | null;
+  production_output_rate: number | null;
+  defect_waste_quantity: number | null;
+  image_url: string | null;
+  video_url: string | null;
+  image_url_native: string | null;
+  video_url_native: string | null;
+  likes_count: number;
+  is_creator: number;
+  is_liked: number;
+  status: string;
+  /** @format date-time */
+  created_at: string;
+  /** @format date-time */
+  formed_at: string | null;
+  batch_id: string | null;
+  position: number | null;
+  batch_size: number | null;
+  is_authenticated: boolean;
+}
+
 export type LikeDto = object;
 
 export type RegisterUserDto = object;
@@ -212,12 +270,14 @@ export class Api<
      */
     productionTypesControllerGetList: (
       query?: {
+        limit?: number;
+        page?: number;
         max_rate?: number;
         min_rate?: number;
       },
       params: RequestParams = {},
     ) =>
-      this.request<object[], any>({
+      this.request<PaginatedProductionDto, any>({
         path: `/api/production_types`,
         method: "GET",
         query: query,
@@ -259,17 +319,19 @@ export class Api<
      *
      * @tags Production Types
      * @name ProductionTypesControllerGetFeed
-     * @summary Получение ленты с поддержкой параметров id и next=true
+     * @summary Случайная сессионная лента Redis или отдельная услуга по id
      * @request GET:/api/production_types/feed
      */
     productionTypesControllerGetFeed: (
-      query: {
-        id: string;
-        next: boolean;
+      query?: {
+        id?: number;
+        batch_id?: string;
+        position?: number;
+        next?: boolean;
       },
       params: RequestParams = {},
     ) =>
-      this.request<LikeDto, any>({
+      this.request<FeedProductionDto, any>({
         path: `/api/production_types/feed`,
         method: "GET",
         query: query,

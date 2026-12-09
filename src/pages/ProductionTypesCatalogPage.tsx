@@ -1,50 +1,33 @@
-import { type FC, type SubmitEvent, useEffect } from 'react';
+import { type FC, type SyntheticEvent, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState, AppDispatch } from '../store';
-import { setFilters, applyFilterFlag, fetchProductionTypes } from '../store/slices/productionTypesSlice';
+import { setFilters, applyFilterFlag, fetchProductionTypes, setCurrentPage } from '../store/slices/productionTypesSlice';
 import { ProductionTypesCard } from '../components/ProductionTypesCard';
 import { ProductionTypesFilter } from '../components/ProductionTypesFilter';
+import { Pagination } from '../components/Pagination';
 import { Spinner } from 'react-bootstrap';
 
 export const ProductionTypesCatalogPage: FC = () => {
   const dispatch = useDispatch<AppDispatch>();
-  const { minRate, maxRate, minBound, maxBound, items, loading } = useSelector(
-    (state: RootState) => state.productionTypes
-  );
-
+  const { minRate, maxRate, minBound, maxBound, items, loading, error,
+    currentPage, totalPages, revision } = useSelector((state: RootState) => state.productionTypes);
+  const isAuth = useSelector((state: RootState) => state.user.isAuth);
   useEffect(() => {
-    dispatch(fetchProductionTypes(undefined));
-  }, [dispatch]);
+    const request = dispatch(fetchProductionTypes());
+    return () => { request.abort(); };
+  }, [dispatch, currentPage, revision, isAuth]);
 
-  const handleSearch = (e: SubmitEvent) => {
-    e.preventDefault();
-    dispatch(applyFilterFlag());
-    dispatch(fetchProductionTypes({ min_rate: minRate, max_rate: maxRate }));
+  const handleSearch = (event: SyntheticEvent) => {
+    event.preventDefault(); dispatch(applyFilterFlag());
   };
-
-  return (
-    <div className="content-area content-area--scroll">
-      <ProductionTypesFilter
-        minRate={minRate}
-        maxRate={maxRate}
-        minBound={minBound}
-        maxBound={maxBound}
-        setMinRate={(val) => dispatch(setFilters({ minRate: val, maxRate }))}
-        setMaxRate={(val) => dispatch(setFilters({ minRate, maxRate: val }))}
-        onSearch={handleSearch as any}
-      />
-
-      {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '20px' }}>
-          <Spinner animation="border" />
-        </div>
-      ) : (
-        <div className="tile-grid">
-          {items.map((item: any) => (
-            <ProductionTypesCard key={item.production_id} item={item} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return <div className="content-area content-area--scroll">
+    <ProductionTypesFilter minRate={minRate} maxRate={maxRate} minBound={minBound} maxBound={maxBound}
+      setMinRate={val => dispatch(setFilters({ minRate: val, maxRate }))}
+      setMaxRate={val => dispatch(setFilters({ minRate, maxRate: val }))} onSearch={handleSearch} />
+    {loading ? <div className="text-center mt-3"><Spinner animation="border" /></div> : error ?
+      <p className="catalog-meta" role="alert">{error}</p> : items.length === 0 ?
+      <p className="catalog-meta">По выбранному диапазону ничего не найдено.</p> :
+      <div className="tile-grid">{items.map(item => <ProductionTypesCard key={item.production_id} item={item} />)}</div>}
+    <Pagination currentPage={currentPage} totalPages={totalPages} disabled={loading} onPageChange={page => dispatch(setCurrentPage(page))} />
+  </div>;
 };

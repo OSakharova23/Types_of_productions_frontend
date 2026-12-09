@@ -42,6 +42,7 @@ export const ProductionTypesFilter: FC<IFilterProps> = ({
           <div className="range-slider-track"></div>
           <input
             type="range"
+            aria-label="Минимальная норма"
             min={minBound}
             max={maxBound}
             value={minRate}
@@ -51,6 +52,7 @@ export const ProductionTypesFilter: FC<IFilterProps> = ({
           />
           <input
             type="range"
+            aria-label="Максимальная норма"
             min={minBound}
             max={maxBound}
             value={maxRate}

@@ -21,8 +21,9 @@ export default defineConfig(({ command }) => {
       react(),
       VitePWA({
         registerType: 'autoUpdate',
+        workbox: { globIgnores: ['**/models/**', '**/wasm/**'] },
         devOptions: {
-          enabled: true,
+          enabled: false,
         },
         manifest: {
           name: 'Production Types PWA',

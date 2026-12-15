@@ -5,10 +5,8 @@
 
 ## Ссылки
 
-- [Демонстрационная версия на GitHub Pages](https://osakharova23.github.io/Types_of_productions_frontend/bundle/)
 - [Репозиторий бэкенда](https://github.com/OSakharova23/Types_of_productions_backend)
-
-GitHub Pages предоставляет демонстрационную версию с mock-данными без подключения к бэкенду.
+- [Демонстрационная версия на GitHub Pages](https://osakharova23.github.io/Types_of_productions_frontend/bundle/) — работает с mock-данными.
 
 ## Функциональность
 

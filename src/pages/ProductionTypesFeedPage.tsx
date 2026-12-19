@@ -1,5 +1,7 @@
 import { IS_TAURI } from '../native/config';
-import { type FC, useEffect, useState } from 'react';
+import { type FC, useEffect, useRef, useState } from 'react';
+import { getNativeFeed } from '../native/api';
+import type { IProductionType } from '../modules/production_types_mock';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import type { RootState, AppDispatch } from '../store';
@@ -14,29 +16,82 @@ export const ProductionTypesFeedPage: FC = () => {
   const { items, loading, error } = useSelector((state: RootState) => state.productionTypes);
   const isAuth = useSelector((state: RootState) => state.user.isAuth);
 
-  const [currentItem, setCurrentItem] = useState<any>(null);
+  const [webItem, setWebItem] = useState<IProductionType | null>(null);
+  const [nativeItem, setNativeItem] = useState<IProductionType | null>(null);
+  const [nativeLoading, setNativeLoading] = useState(true);
+  const [nativeError, setNativeError] = useState<string | null>(null);
+  const nativeRequest = useRef(0);
+  const preloadedItem = useRef<IProductionType | null>(null);
+  const currentItem = IS_TAURI ? nativeItem : webItem;
 
   useEffect(() => {
-    if (IS_TAURI || items.length === 0) dispatch(fetchProductionTypes(undefined));
+    if (!IS_TAURI && items.length === 0) dispatch(fetchProductionTypes(undefined));
   }, [dispatch]);
 
   useEffect(() => {
-    if (items.length === 0) { setCurrentItem(null); return; }
-    if (items.length > 0) {
-      if (!id) {
-        setCurrentItem(items[0]);
-      } else {
-        const found = items.find((i: any) => String(i.production_id) === id);
-        setCurrentItem(found || items[0]);
-      }
-    }
+    if (IS_TAURI) return;
+    if (!items.length) { setWebItem(null); return; }
+    setWebItem(id ? items.find(item => String(item.production_id) === id) || items[0] : items[0]);
   }, [id, items]);
 
-  const handleNext = () => {
+  // Tauri: детальная карточка загружается по ID, не из страницы каталога.
+  useEffect(() => {
+    if (!IS_TAURI) return;
+    const request = ++nativeRequest.current;
+    setNativeError(null);
+
+    if (id && String(preloadedItem.current?.production_id) === id) {
+      setNativeItem(preloadedItem.current);
+      preloadedItem.current = null;
+      setNativeLoading(false);
+    } else {
+      preloadedItem.current = null;
+      setNativeLoading(true);
+      getNativeFeed(id ? Number(id) : undefined)
+        .then(item => {
+          if (request === nativeRequest.current) {
+            setNativeItem(item);
+            setNativeLoading(false);
+          }
+        })
+        .catch(() => {
+          if (request === nativeRequest.current) {
+            setNativeError('Не удалось загрузить карточку. Проверьте подключение к серверу.');
+            setNativeLoading(false);
+          }
+        });
+    }
+
+    return () => { nativeRequest.current++; };
+  }, [id]);
+
+  const handleNext = async () => {
     if (!currentItem) return;
-    const currentIndex = items.findIndex((i: any) => i.production_id === currentItem.production_id);
-    const nextItem = items[currentIndex + 1];
-    navigate(`/production_types/feed/${nextItem ? nextItem.production_id : items[0].production_id}`);
+
+    if (IS_TAURI) {
+      if (nativeLoading) return;
+      const request = ++nativeRequest.current;
+      setNativeLoading(true);
+      try {
+        const nextItem = await getNativeFeed(currentItem.production_id, true);
+        if (request !== nativeRequest.current) return;
+        setNativeItem(nextItem);
+        setNativeLoading(false);
+        if (String(nextItem.production_id) !== id) {
+          preloadedItem.current = nextItem;
+          navigate(`/production_types/feed/${nextItem.production_id}`);
+        }
+      } catch {
+        if (request !== nativeRequest.current) return;
+        setNativeError('Не удалось загрузить следующую карточку.');
+        setNativeLoading(false);
+      }
+      return;
+    }
+
+    const currentIndex = items.findIndex(item => item.production_id === currentItem.production_id);
+    const nextItem = items[currentIndex + 1] || items[0];
+    if (nextItem) navigate(`/production_types/feed/${nextItem.production_id}`);
   };
 
   const handleLike = () => {
@@ -55,8 +110,9 @@ export const ProductionTypesFeedPage: FC = () => {
     : (currentItem?.video_url ? getAssetUrl(currentItem.video_url) : DEFAULT_VIDEO_URL);
   const [failedVideo, setFailedVideo] = useState<string | null>(null);
   const videoKey = `${currentItem?.production_id}:${videoSrc}`;
-  if (error) return <div className="content-area">{error}</div>;
-  if (loading || !currentItem) {
+  const feedError = IS_TAURI ? nativeError : error;
+  if (feedError) return <div className="content-area">{feedError}</div>;
+  if ((IS_TAURI ? nativeLoading : loading) || !currentItem) {
     return <div className="feed-screen" style={{ background: '#000' }}></div>;
   }
 

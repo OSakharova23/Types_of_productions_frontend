@@ -809,3 +809,88 @@ body {
 }
 
 .ai-search input[type=number] { width: 65px; }
+
+/* Пагинация каталога — оформление из допки по индексам. */
+.catalog-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0 8px;
+  margin: 8px 0 12px;
+  gap: 2px;
+}
+.catalog-pagination .page-item { display: block; }
+.catalog-pagination .page-link {
+  display: block;
+  padding: 5px 8px;
+  background: transparent !important;
+  color: var(--hf-text) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+  cursor: pointer;
+}
+.catalog-pagination .page-link:hover { color: var(--hf-muted) !important; }
+.catalog-pagination .disabled .page-link { opacity: .45; pointer-events: none; cursor: default; }
+.catalog-pagination .active .page-link {
+  color: var(--hf-accent) !important;
+  opacity: 1;
+  cursor: default;
+}
+.catalog-pagination .page-link:focus-visible { outline: 1px solid var(--hf-accent); outline-offset: 2px; }
+/* Прямой переход к странице каталога. */
+.catalog-page-jump {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 8px;
+  margin: 0 0 14px;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  color: var(--hf-text);
+}
+.catalog-page-jump label { margin: 0; }
+.catalog-page-input {
+  width: 76px;
+  padding: 4px 6px;
+  background: transparent;
+  color: var(--hf-text);
+  border: none;
+  border-bottom: 1px solid var(--hf-border);
+  border-radius: 0;
+  font: inherit;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.catalog-page-input::-webkit-inner-spin-button,
+.catalog-page-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.catalog-page-input:focus { outline: none; border-bottom-color: var(--hf-accent); }
+.catalog-page-go {
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--hf-text);
+  border: none;
+  border-radius: 0;
+  font: inherit;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.catalog-page-go:hover:not(:disabled) { color: var(--hf-muted); }
+.catalog-page-go:disabled { opacity: .45; cursor: default; }
+.catalog-page-go:focus-visible { outline: 1px solid var(--hf-accent); outline-offset: 2px; }
